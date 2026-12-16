@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人宏观投研系统：三个 agent 的分工与流程</title>
+<style>
+  :root {
+    --paper: #FDF8E8;
+    --ink: #3E2028;
+    --body: #4A4440;
+    --muted: #6B645C;
+    --quiet: #8A8176;
+    --gold: #D4B48C;
+    --sand: #E6DBC6;
+    --cream: #F7F1DE;
+    --line: #C9BEAE;
+    --teal: #35665F;
+    --teal-soft: #E7F0EE;
+    --wine-soft: #F3E8EA;
+    --check: #2E6B3A;
+    --check-soft: #E8F2EA;
+    --white: #FFFEFB;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--body);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 44px 36px 64px; }
+  header { margin-bottom: 28px; max-width: 44rem; }
+  h1 {
+    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 10px;
+    letter-spacing: .02em;
+    line-height: 1.35;
+  }
+  .lead {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.75;
+    color: var(--muted);
+  }
+  figure { margin: 0 0 32px; }
+  figcaption {
+    font-size: 13px;
+    color: var(--quiet);
+    margin: 10px 2px 0;
+    line-height: 1.65;
+  }
+  h2 {
+    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 14px;
+  }
+  .sheet {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 22px 22px 8px;
+  }
+  .step {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: start;
+    padding-bottom: 22px;
+    position: relative;
+  }
+  .step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 18px;
+    top: 38px;
+    bottom: 0;
+    width: 1px;
+    background: var(--gold);
+  }
+  .idx {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Songti SC", "STSong", serif;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: 1;
+  }
+  .step-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 14px;
+    margin-bottom: 10px;
+  }
+  .step-head strong {
+    font-size: 16px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .step-head span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .score {
+    font-size: 12px;
+    color: var(--ink);
+    border: 1px solid var(--gold);
+    background: var(--cream);
+    padding: 4px 8px;
+    white-space: nowrap;
+    align-self: start;
+    margin-top: 6px;
+  }
+  .chips, .tickets, .outputs, .compare {
+    display: grid;
+    gap: 8px;
+  }
+  .chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tickets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .outputs { grid-template-columns: 1fr auto 1.35fr; align-items: stretch; }
+  .compare { grid-template-columns: 1fr auto 1fr; align-items: stretch; }
+  .chip, .ticket, .box {
+    background: var(--cream);
+    border: 1px solid var(--sand);
+    padding: 10px 12px;
+    min-height: 64px;
+  }
+  .chip { background: var(--teal-soft); border-color: #b7cdc8; }
+  .chip b, .ticket b, .box b {
+    display: block;
+    font-size: 13px;
+    color: var(--ink);
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .chip p, .ticket p, .box p, .note p, .ai-box p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .ticket { background: var(--white); }
+  .ticket.warn {
+    background: var(--wine-soft);
+    border-color: #e0c9ce;
+  }
+  .arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
+    font-size: 20px;
+    font-family: "Songti SC", "STSong", serif;
+  }
+  .ai-box {
+    background: var(--teal-soft);
+    border: 1px solid #9cbdb6;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+    .ai-box b { color: var(--teal); font-size: 14px; display: block; margin-bottom: 4px; }
+  .agent-box {
+    background: var(--wine-soft);
+    border: 1px solid #e0c9ce;
+    padding: 12px;
+  }
+  .agent-box b { color: var(--ink); font-size: 14px; display: block; margin-bottom: 4px; }
+  .agent-box p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+  .run-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    gap: 8px;
+    align-items: stretch;
+    margin-top: 10px;
+  }
+    .run-row .box, .run-row .agent-box, .run-row .ai-box { min-height: 88px; }
+  .table-mock {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    background: var(--white);
+  }
+  .table-mock th, .table-mock td {
+    border: 1px solid var(--line);
+    padding: 7px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .table-mock th {
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 500;
+  }
+  .table-mock td.ghost { color: var(--quiet); }
+  .after-table {
+    margin-top: 8px;
+    background: var(--cream);
+    border: 1px solid var(--sand);
+    padding: 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  .check-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .check-row .box { background: var(--check-soft); border-color: #b7d0bb; min-height: 72px; }
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .card {
+    background: var(--white);
+    border: 1px solid var(--line);
+    padding: 16px 16px 14px;
+    min-height: 100%;
+  }
+  .card h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .card ul {
+    margin: 0;
+    padding-left: 1.1em;
+    font-size: 13.5px;
+    line-height: 1.7;
+  }
+  .notes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .note {
+    background: var(--white);
+    border: 1px solid var(--line);
+    padding: 14px 16px;
+  }
+  .note h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  footer {
+    margin-top: 8px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--quiet);
+    line-height: 1.8;
+  }
+  footer a { color: var(--teal); }
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    background: var(--cream);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+  @media (max-width: 860px) {
+    .wrap { padding: 28px 16px 48px; }
+    .step { grid-template-columns: 40px minmax(0, 1fr); }
+    .score { grid-column: 2; margin-top: 0; }
+    .chips, .tickets, .outputs, .compare, .check-row, .pair, .notes, .run-row {
+      grid-template-columns: 1fr;
+    }
+    .arrow { transform: rotate(90deg); min-height: 24px; }
+    .step:not(:last-child)::before { left: 12px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .wrap { padding: 12px; }
+    .step:not(:last-child) { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>设计一个个人宏观投研系统</h1>
+  <p class="lead">系统在 <strong>WorkBuddy</strong> 中运行，接收材料，形成黄金、原油和美国2年期国债收益率的判断，并在新信息到来后更新。你需要设计三个 agent，分别负责材料判断与存储、宏观分析、结果判断与存储。</p>
+</header>
+
+<figure>
+  <h2>在 WorkBuddy 中从哪里开始</h2>
+  <div class="card">
+    <p class="lead"><b>1. 准备项目入口。</b>在电脑上建立一个项目文件夹，放入你设计的三份 agent 提示词，并在根目录写一份入口说明（例如 README.md，文件名自定）。入口说明须写清三份提示词的相对路径、执行顺序，以及材料和结果的保存位置。</p>
+    <p class="lead" style="margin-top: 12px;"><b>2. 选择项目文件夹。</b>在 WorkBuddy 中新建本地任务，将工作目录选为这个项目文件夹，使用默认（Agent）模式。在对话框中明确要求读取入口说明并执行。</p>
+    <p class="lead" style="margin-top: 12px;"><b>3. 发送启动指令，并附上 A 组材料。</b>将下方【入口文件名】替换为实际文件名。</p>
+    <div class="box" style="margin-top: 10px;"><p>请读取项目根目录的【入口文件名】，按其中的流程依次执行三个 agent，仅使用我本次提供的 A 组材料，完成第一轮判断；将材料和结果按入口说明保存到项目文件夹，并告知保存位置。</p></div>
+  </div>
+  <figcaption>入口说明负责告诉 WorkBuddy 读哪些提示词、按什么顺序执行、文件保存在哪里；三份 agent 提示词中的判断方法由你设计。</figcaption>
+</figure>
+
+<figure>
+  <div class="sheet">
+    <h2>系统怎样运行</h2>
+    <p class="lead" style="margin-bottom: 18px;">本题的三个 agent 可以用三份角色提示词实现，由 WorkBuddy 按入口说明依次读取并执行，也可以在同一任务对话中逐步发起。每个 agent 按自己的提示词完成任务，将结果交给下一环节，并将材料和最终判断实际保存到项目文件夹。</p>
+    <div class="step">
+      <div class="idx">1</div>
+      <div class="step-body">
+        <div class="step-head"><strong>材料判断 agent</strong><span>收到材料后、进入分析前</span></div>
+        <div class="agent-box"><b>判断材料，并保存整理后的内容</b><p>是否适合本次研究、怎样整理、遇到问题怎样处理，由你在提示词中设计。保存内容应能找到材料来源（如材料编号A1、B1）。</p></div>
+      </div>
+      <div class="score">你设计提示词</div>
+    </div>
+    <div class="step">
+      <div class="idx">2</div>
+      <div class="step-body">
+        <div class="step-head"><strong>宏观分析 agent</strong><span>材料整理存储后</span></div>
+        <div class="agent-box"><b>读取材料，形成判断，交给结果判断 agent</b><p>分析未来 1 个月黄金价格、原油价格和美国 2 年期国债收益率的方向及理由。新信息到来后，读回旧判断并说明变化。分析方法和返回内容由你在提示词中设计。</p></div>
+      </div>
+      <div class="score">你设计提示词</div>
+    </div>
+    <div class="step">
+      <div class="idx">3</div>
+      <div class="step-body">
+        <div class="step-head"><strong>结果判断 agent</strong><span>宏观分析 agent 形成结果后</span></div>
+        <div class="agent-box"><b>判断结果，并保存研究结论</b><p>核查结论的材料依据、事实与假设是否分开，以及是否需要修改，再保存核验通过的结果；判断方法与异常处理由你设计。</p></div>
+      </div>
+      <div class="score">你设计提示词</div>
+    </div>
+    <div class="step">
+      <div class="idx">4</div>
+      <div class="step-body">
+        <div class="step-head"><strong>新信息到来后，重新走这个流程</strong><span>读回保存的材料和旧判断</span></div>
+        <div class="box"><b>说明新信息的影响，保存更新后的结果</b><p>可以保留或调整原判断，说明理由，并让人能够找到更新前后的结果。</p></div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<figure>
+  <div class="pair">
+    <div class="card">
+      <h3>你要自己设计什么</h3>
+      <ul>
+        <li>材料判断 agent 的完整提示词。</li>
+        <li>宏观分析 agent 的完整提示词。</li>
+        <li>结果判断 agent 的完整提示词。</li>
+        <li>三个 agent 的输入、判断或分析方法，以及问题处理方式。</li>
+        <li>项目入口说明：提示词路径、执行顺序与保存位置。</li>
+        <li>存储目录、文件格式及内容结构。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>怎样试运行</h3>
+      <ul>
+        <li>在 WorkBuddy 中按上述入口新建任务，先只提供 A 组材料。第一轮不要提供 B1，也不要把含 B1 的整份题面放进工作目录或交给系统，否则更新测试视为无效。</li>
+        <li>完成第一轮判断和存储。</li>
+        <li>在同一个 WorkBuddy 任务对话中加入 B1，按同一入口运行，另存更新结果并保留第一轮结果。</li>
+        <li>本人独立撰写设计说明，并选一项判断回到材料核对，说明保留或修改的理由；两部分均不得由 AI 代写。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card" style="margin-top: 14px;">
+    <h3>加入 B1 时的启动指令</h3>
+    <p class="lead">替换【入口文件名】，并附上 B1：</p>
+    <div class="box" style="margin-top: 10px;"><p>请按【入口文件名】中的同一流程处理本次新增的 B1，读取已保存的材料和第一轮判断，说明哪些判断保留或调整及其理由；保存第二轮结果，并保留第一轮结果。</p></div>
+  </div>
+  <figcaption>两轮均以第一轮分析时点的价格或收益率水平为比较基准，判断未来 1 个月的变化方向，无须提供具体数值。第二轮所说的上行或下行仍相对于这一基准，而非相对于第一轮预测。B1 是同一时点追加的信息。试运行材料为题面提供的虚构教学情景。</figcaption>
+</figure>
+
+<figure>
+  <h2>提交一个项目文件夹</h2>
+  <div class="card">
+    <p class="lead">文件夹包含入口说明、三份 agent 提示词、保存的材料、两轮研究结果和能体现三个 agent 依次执行的 WorkBuddy 关键运行记录。保留能看出三个 agent 执行顺序及对应输出文件的真实对话记录或截图即可。设计说明和人工核对须由本人独立撰写，不得由 AI 代写，可以放在系统入口文件中。</p>
+  </div>
+  <figcaption>本题共10分，重点看流程运行、三个 agent 的设计、判断与存储的依据，以及本人对设计的理解。宏观判断根据材料依据、推理过程和更新理由评分；在其他要求均满足的前提下，有充分依据的“方向不明”不影响取得满分。注意区分美联储政策利率与美国2年期国债收益率，不把未发生的政策变动当作既成事实。</figcaption>
+</figure>
+
+<footer>
+  <a href="第二题-智能体工作台.md">打开完整题面与试运行材料</a> ·
+  <a href="https://github.com/Benboerba620/ai-workspace-hub">参考 AI Workspace Hub</a> ·
+  <a href="https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Task-Bar">WorkBuddy 新建任务说明</a>
+</footer>
+</div>
+</body>
+</html>
